@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BetterBogo PDF RAG Chatbot — Implementation Plan</title>
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 15mm 18mm 15mm;
+    @bottom-left {
+      content: "BetterBogo  ·  PDF RAG chatbot";
+      font-family: "Segoe UI", sans-serif;
+      font-size: 9pt;
+      color: #5e6d64;
+    }
+    @bottom-right {
+      content: counter(page);
+      font-family: "Segoe UI", sans-serif;
+      font-size: 9pt;
+      color: #5e6d64;
+    }
+  }
+  @page :first {
+    margin: 0;
+    @bottom-left { content: none; }
+    @bottom-right { content: none; }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    color: #1c2820;
+    font-family: "Segoe UI", Calibri, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.45;
+  }
+  .cover {
+    page-break-after: always;
+    height: 297mm;
+    background: #24382c;
+    color: #f4f7f2;
+    padding: 28mm 20mm 22mm;
+    position: relative;
+  }
+  .cover .eyebrow {
+    font-family: Consolas, "Courier New", monospace;
+    letter-spacing: 0.16em;
+    font-size: 10pt;
+    color: #c5d5c4;
+    margin: 0 0 18mm;
+  }
+  .cover h1 {
+    font-size: 34pt;
+    line-height: 1.05;
+    font-weight: 650;
+    margin: 0 0 8mm;
+    letter-spacing: -0.02em;
+    max-width: 150mm;
+  }
+  .cover .deck {
+    font-size: 13pt;
+    line-height: 1.4;
+    color: #d7e4d6;
+    max-width: 150mm;
+    margin: 0 0 16mm;
+  }
+  .facts {
+    display: flex;
+    gap: 8mm;
+    margin-top: 8mm;
+  }
+  .fact {
+    flex: 1;
+    border-top: 2px solid #8faf8a;
+    padding-top: 4mm;
+  }
+  .fact b {
+    display: block;
+    font-size: 12pt;
+    margin-bottom: 1.5mm;
+  }
+  .fact span {
+    display: block;
+    color: #d7e4d6;
+    font-size: 10pt;
+  }
+  .cover .meta {
+    position: absolute;
+    left: 20mm;
+    right: 20mm;
+    bottom: 18mm;
+    font-size: 10pt;
+    color: #c5d5c4;
+  }
+  .content { padding: 0; }
+  h2 {
+    font-size: 15pt;
+    line-height: 1.2;
+    color: #1f3d2c;
+    margin: 8mm 0 3mm;
+    padding-top: 2mm;
+    border-top: 2.5px solid #3a5a40;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 12pt;
+    color: #24382c;
+    margin: 5mm 0 2mm;
+    page-break-after: avoid;
+  }
+  p { margin: 0 0 2.6mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+  li { margin: 0 0 1.2mm; }
+  a { color: #1f4d32; text-decoration: none; }
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 9pt;
+    background: #eef3ec;
+    padding: 0 1mm;
+  }
+  pre {
+    background: #f4f7f2;
+    border: 1px solid #d5e0d4;
+    border-left: 3px solid #3a5a40;
+    padding: 3mm 3.5mm;
+    margin: 0 0 3.5mm;
+    white-space: pre-wrap;
+    word-break: break-word;
+    page-break-inside: avoid;
+  }
+  pre code { background: transparent; padding: 0; font-size: 8.4pt; line-height: 1.35; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 4mm;
+    page-break-inside: avoid;
+    font-size: 9pt;
+    line-height: 1.35;
+  }
+  th {
+    text-align: left;
+    background: #3a5a40;
+    color: #f4f7f2;
+    font-weight: 650;
+    padding: 1.6mm 2mm;
+    vertical-align: top;
+  }
+  td {
+    padding: 1.5mm 2mm;
+    vertical-align: top;
+    border-bottom: 1px solid #d5e0d4;
+  }
+  tr:nth-child(even) td { background: #f6f8f4; }
+  hr { border: 0; border-top: 1px solid #d5e0d4; margin: 4mm 0; }
+  strong { font-weight: 650; }
+</style>
+</head>
+<body>
+  <section class="cover">
+    <p class="eyebrow">CITY OF BOGO, CEBU</p>
+    <h1>PDF RAG chatbot implementation plan</h1>
+    <p class="deck">A Rust service that answers from published pages, cites the PDF, and runs on Heroku. The civic portal and the budget portal stay on Vercel.</p>
+    <div class="facts">
+      <div class="fact"><b>Rust</b><span>One binary. Serve, migrate, and ingest.</span></div>
+      <div class="fact"><b>PDFs</b><span>City files first, then cited budget pages.</span></div>
+      <div class="fact"><b>Heroku</b><span>Always-on web dyno and Postgres.</span></div>
+    </div>
+    <p class="meta">12 December 2026<br>Plan only. Implementation starts at phase 1.<br>Sources: BetterBogo civic portal and Bogo City Budget Transparency Portal.</p>
+  </section>
+  <article class="content">
+    <p><strong>Project:</strong> <code>betterbogo-chatbot</code> <strong>Date:</strong> 12 December 2026 <strong>Status:</strong> Plan only. No service code in this document. <strong>Language of the service:</strong> Rust <strong>Production host:</strong> Heroku (API only) <strong>Frontends that stay where they are:</strong> <a href="https://betterbogo.vercel.app">betterbogo.vercel.app</a> and <a href="https://betterbogo-budget.vercel.app">betterbogo-budget.vercel.app</a></p><p>This plan describes a small Rust service that answers citizen questions from published PDFs about the City of Bogo, Cebu, and shows the page it used. The two existing sites remain static Vite apps on Vercel. They gain a chat panel that calls this service. The service does not replace the budget portal, the transparency hub, or the Citizen&#x27;s Charter.</p><hr><h2>1. Why this service exists</h2><p>Residents already meet a floating <strong>Bogo Assistant</strong> on the civic portal. In <code>src/components/layout/ChatbotLauncher.tsx</code> that panel is a list of shortcuts (services, charter, hotlines, offices, transparency, city data). The source comment says there is no chat assistant yet.</p><p>The budget portal answers a different job. It lists national projects whose titles name Bogo, links each figure to a PDF page, and keeps a public exclusion list for other places that are also named Bogo. It has no server and no chat.</p><p>A PDF RAG service sits between those two sites:</p><ul><li>A resident asks in English, Filipino, or Cebuano.</li><li>The service searches the text of published PDFs.</li><li>The reply quotes the page and links the file.</li><li>If the PDFs do not contain the answer, the reply says so and points at the right public page.</li></ul><p>The civic copy standard already used on both sites applies here. Plain words. A heading or a first sentence that states the fact. Figures copied as published.</p><hr><h2>2. What was read</h2><table><thead><tr><th>Place</th><th>What it is</th><th>What the chatbot inherits</th></tr></thead><tbody><tr><td><code>D:\betterbogo</code></td><td>City of Bogo civic portal. React 19, TypeScript, Vite, on Vercel. English, Filipino, and Cebuano.</td><td>The launcher to upgrade later. Service guides, 29 barangays, charter, hotlines, and the transparency hub at <code>/government/transparency-documents</code>.</td></tr><tr><td><code>D:\betterbogo-budget</code></td><td>Bogo City Budget Transparency Portal. Static site, same stack, on Vercel. Data from <code>https://budget.bettergov.ph/api/v1</code>.</td><td>Scope in <code>portal.config.ts</code>: place <code>Bogo</code>, region <code>VII</code>, district <code>leg:cebu:4th</code>. Per-project <code>pdf_url</code> and page numbers. The 35 namesake exclusions and the comparison rules in <code>AGENTS.md</code>.</td></tr><tr><td><code>src/data/bogoTransparency.ts</code></td><td>Catalog of public records, checked December 2026.</td><td>Which PDFs exist today, and which Full Disclosure files are still absent from the city website.</td></tr></tbody></table><p>Headline figures already published on the hub, as of that December 2026 check:</p><ul><li>FY 2027 national proposals that name Bogo: <strong>₱174.7 million</strong> across <strong>3</strong> lines.</li><li>Enacted national programs, 2020–2026: <strong>85</strong> programs, <strong>₱1.49 billion</strong> in FY 2026.</li><li><strong>35</strong> other &quot;Bogo&quot; places removed, with reasons, on the budget portal About page.</li><li>Local snapshot shown beside those national figures: <strong>₱835.2 million</strong> city income and <strong>₱2.592 billion</strong> assets (2024), <strong>4th class</strong> city (2025). Those local totals come from the city profile, not from the national budget PDFs.</li></ul><p>The bot must keep national budget lines and local city-hall totals in separate answers. Adding them would invent a number neither document published.</p><hr><h2>3. Product rules</h2><p>These rules are the acceptance test. A fluent answer that breaks one of them is a failed release.</p><h3>Answers come from a retrieved page</h3><p>Every peso amount, date, office, and requirement in a reply is tied to a retrieved chunk. The chunk carries the document title, page number, and public URL. The model may paraphrase. It may not introduce a figure that is absent from the chunks.</p><h3>Two budget versions stay side by side</h3><p>The National Expenditure Program (NEP) and the House bill are two versions of one proposed budget. The reply shows each amount with its own citation. It does not add them. A line that exists in only one version is described as a candidate (&quot;in the House bill only&quot; or &quot;in the NEP only&quot;), using the same caution as the budget portal. The reply avoids &quot;inserted&quot;, &quot;padded&quot;, and &quot;anomalous&quot;.</p><p>Enacted amounts for 2020–2026 are appropriations, the authority to spend. The reply calls them that. It does not call them spending, and it does not add them to the 2027 figures.</p><p>A missing amount is a gap in that document. The reply says the document has no such line. It does not turn the gap into zero.</p><h3>Bogo City stays Bogo City</h3><p>Other places are named Bogo: barangays in Argao, Bohol, Maasin, and Sitio Bogo in Talisay, plus projects matched only because a road is named Bogo–Curva–Medellin–Daanbantayan–Maya. <code>portal.config.ts</code> already lists those exclusions with reasons. Ingest copies that list. A question about one of those places gets a short correction and a link to the About page, not a Bogo City project.</p><h3>Missing documents stay missing</h3><p>As of December 2026, <code>cityofbogocebu.gov.ph/full-disclosure-policy/</code> and <code>/transparency-seal/</code> show placeholder banners and no uploaded PDFs. The Annual Budget, the Annual Investment Program, the 20% development fund report, and several other DILG Full Disclosure items are not on the city site. If a resident asks for one of those files, the reply says it is not in the library yet and links the place the hub already names (DILG FDPP, BLGF, or COA). The bot does not fill the gap from memory.</p><h3>Emergencies skip retrieval</h3><p>A question about fire, police, flood, or rescue returns the hotline card published on the civic Contact page. Numbers live in a small file in this repo, copied from that page, with the page URL. Retrieval is not allowed to invent or &quot;correct&quot; a hotline.</p><h3>Language</h3><p>The resident may write in English, Filipino, or Cebuano. The reply uses that language. Document titles, ordinance numbers, and peso amounts stay exactly as printed. Most source PDFs are English. The reply can explain them in Cebuano and still cite the English page.</p><h3>What the bot refuses</h3><p>Legal advice, a promise that a permit will be approved, a claim about a person, and any instruction to evade a fee or a bidding rule. The reply points at the office that owns the transaction.</p><hr><h2>4. Corpus, in waves</h2><p>The library is an allowlist. A human adds a PDF URL, or a page range the budget API already cited. The ingest job does not crawl the open web, PhilGEPS, BLGF, COA, or eFOI.</p><p>Only these hosts are valid targets:</p><ul><li><code>cityofbogocebu.gov.ph</code> for city PDFs</li><li>The PDF hosts named by <code>pdf_url</code> on <code>https://budget.bettergov.ph/api/v1</code> for national budget pages</li></ul><p>Redirects that leave the allowlist are dropped. A file must start with <code>%PDF</code>. Size cap: 40 MB per file. Timeout: 60 seconds per download.</p><h3>Wave A — city PDFs that are already files</h3><p>These are the records the transparency hub marks as PDF files on the city website:</p><table><thead><tr><th>Set</th><th>Where it lives</th><th>Notes for ingest</th></tr></thead><tbody><tr><td>LGSF quarterly reports</td><td><code>https://cityofbogocebu.gov.ph/lgsf/</code></td><td>16 reports through 30 September 2026. FDP item 07, status published.</td></tr><tr><td>Bayanihan Grant archive</td><td><code>https://cityofbogocebu.gov.ph/bayanihan-grant-utilization/</code></td><td>13 COVID-19 utilization reports, 2020–2023.</td></tr><tr><td>Annual Procurement Plan</td><td><code>https://cityofbogocebu.gov.ph/app/</code></td><td>FY 2026 APP plus Updated APP 1, 2, and 3.</td></tr><tr><td>Procurement Monitoring Report</td><td><code>https://cityofbogocebu.gov.ph/pmr/</code></td><td>Semiannual, latest check as of 30 June 2026.</td></tr></tbody></table><p>The first milestone ingests this wave only. BAC pages (<code>/bac/</code>, <code>/bidding/</code>, <code>/awards-and-notices/</code>, <code>/alternative-mode/</code>) are HTML lists (250+ biddings, 1,400+ awards, 3,800+ small purchases). Wave A follows a PDF link from those pages only when the link host is the city site and the path ends in <code>.pdf</code>. The parent page URL is stored with the file.</p><h3>Wave B — national budget pages the API already cites</h3><p>The budget portal does not store the national PDFs. Each project row has <code>pdf_url</code> per version (<code>nep</code>, <code>hgab2</code>, <code>hgab3</code>) and a page number (<code>nep_page</code>, <code>hgab2_page</code>, <code>hgab3_page</code>). Ingest:</p><ol><li>Reads the same public API the portal uses (<code>/api/v1/hgab/2027/...</code> and the GAA program lists).</li><li>Keeps rows the portal would keep for Bogo City (place query <code>Bogo</code>, region VII, district <code>leg:cebu:4th</code>).</li><li>Drops every key in <code>portal.config.ts</code> <code>scope.exclude</code>.</li><li>Downloads the cited PDF and extracts the cited page plus one page on either side, so a table header on the previous page is available.</li><li>Stores the portal project URL next to the PDF page, so the reply can link both.</li></ol><p>Full volumes of the GAA, the NEP, and House Bill 10858 are out of scope. A national volume is thousands of pages, and almost none of it is about Bogo City.</p><h3>Wave C — when a PDF appears later</h3><p>Add a manifest row, re-run ingest. No code change. This wave is where the 14 DILG Full Disclosure files go once a real PDF URL exists. Ordinances (166) and resolutions (413) join the same way if a direct PDF URL is recorded. Today those collections are searchable lists on the civic portal, not a PDF folder.</p><p>The 2026 Citizen&#x27;s Charter poster is a PNG, not a PDF. It is not ingested. Questions about fees and steps link to <code>/services/charter</code> until a charter PDF is on the allowlist.</p><h3>Later, same index, different parser</h3><p>Service guides, barangay profiles, and office pages on BetterBogo are Markdown. They are the answers to &quot;how do I get a mayor&#x27;s permit?&quot; The schema below has <code>source_kind</code> from the first migration so a later phase can add those pages without a new database. That phase comes after Wave A and Wave B. The first public answers are from PDFs.</p><hr><h2>5. Architecture</h2><pre><code>Resident
+  on betterbogo.vercel.app  or  betterbogo-budget.vercel.app
+        |
+        |  HTTPS  POST /v1/ask     (browser holds no API keys)
+        v
+Heroku web dyno
+  betterbogo-chatbot serve          Rust, Axum
+        |
+        |-- hotline question? --&gt; data/hotlines.toml --&gt; short card
+        |
+        |-- embed the question --&gt; embedding API
+        |
+        |-- hybrid search ------&gt; Heroku Postgres + pgvector
+        |                         chunks + page + url
+        |
+        |-- grounded reply -----&gt; chat API (OpenAI-compatible)
+        |
+        v
+  JSON answer + citations
+
+Heroku one-off / Scheduler
+  betterbogo-chatbot ingest
+        |
+        |-- corpus/manifest.toml --------&gt; city PDFs
+        |-- budget API + exclusion list -&gt; cited pages only
+        |-- pdftotext (Poppler)
+        |-- tesseract, only if a page has almost no text
+        v
+  Postgres</code></pre><p>One binary, three subcommands: <code>serve</code>, <code>migrate</code>, <code>ingest</code>. The web dyno only serves. Ingest runs as <code>heroku run</code> or Heroku Scheduler so a large PDF never occupies a citizen request.</p><p>The generative model and the embedding model are HTTPS APIs. A Heroku web dyno has no GPU, a hard memory ceiling, and a 30-second window to send the first byte. Loading a chat model inside the dyno does not fit. The Rust process owns retrieval, the prompt, the citation check, and the HTTP contract. Swapping the vendor is an environment variable, as long as the vendor speaks chat-completions and embeddings.</p><p>Recommended default models:</p><ul><li>Embeddings: a multilingual model (about 384 dimensions is enough), because questions arrive in Cebuano and Filipino while the PDFs are English. An English-only MiniLM is a poor match for this city.</li><li>Chat: a small instruction model, temperature 0, through any OpenAI-compatible endpoint.</li></ul><p><code>prompts/answer.md</code> is a reviewed file in git. It states the rules in section 3. Changing the prompt is a content change, reviewed like a page on the portal.</p><hr><h2>6. Rust layout</h2><pre><code>betterbogo-chatbot/
+  Cargo.toml
+  Dockerfile
+  heroku.yml
+  README.md                      written when implementation starts
+  migrations/0001_init.sql
+  corpus/manifest.toml           Wave A URLs and labels
+  corpus/exclusions.toml         copied from portal.config.ts, with reasons
+  data/hotlines.toml             copied from the Contact page at build time
+  prompts/answer.md
+  eval/golden.toml               questions, expected pages, forbidden sums
+  src/
+    main.rs                      clap subcommands: serve | migrate | ingest
+    config.rs                    env, with a hard fail on missing secrets
+    db.rs                        sqlx pool
+    http.rs                      Axum routes, CORS, body limit, timeout
+    ask.rs                       hotline gate, retrieve, prompt, citation check
+    retrieve.rs                  vector search + keyword search
+    embed.rs                     embedding client
+    generate.rs                  chat client
+    ingest/
+      mod.rs
+      fetch.rs                   allowlist, size cap, %PDF check
+      pdf.rs                     pdftotext, then tesseract
+      chunk.rs                   page-shaped chunks
+      budget.rs                  BetterGov API client, Bogo scope, exclusions</code></pre><p>Crates to use, and why:</p><table><thead><tr><th>Crate</th><th>Job</th></tr></thead><tbody><tr><td><code>axum</code>, <code>tokio</code>, <code>tower-http</code></td><td>HTTP, CORS, trace layer, request body limit (8 KB on <code>/v1/ask</code>)</td></tr><tr><td><code>clap</code></td><td><code>serve</code>, <code>migrate</code>, <code>ingest</code></td></tr><tr><td><code>sqlx</code></td><td>Postgres, compile-time checked queries, migrations</td></tr><tr><td><code>pgvector</code></td><td>Vector column and cosine distance</td></tr><tr><td><code>reqwest</code></td><td>PDF download, budget API, embedding API, chat API</td></tr><tr><td><code>serde</code>, <code>toml</code></td><td>Manifest, exclusions, hotlines, golden file</td></tr><tr><td><code>sha2</code></td><td>File hash so an unchanged PDF is not re-embedded</td></tr><tr><td><code>tracing</code></td><td>JSON logs on the Heroku log drain</td></tr></tbody></table><p>PDF text comes from Poppler&#x27;s <code>pdftotext -layout -f N -l N</code>, called as a child process. Poppler handles the messy government files better than a pure-Rust parser. <code>lopdf</code> is a poor default for this corpus.</p><p>A page with fewer than 40 extracted characters is treated as a scan. That page is rendered and passed to Tesseract (<code>eng</code>). Filipino and Cebuano use Latin script, so English traineddata reads the scans well enough to cite. The chunk is marked <code>ocr = true</code> so the reply can say the page was read from a scan.</p><h3>Chunk shape</h3><p>One chunk is one page. If a page exceeds about 1,000 tokens, it splits inside the page and every piece keeps that same page number. Overlap is about 80 tokens, and it does not cross a page boundary. A citation is then a real page, which a resident can open.</p><p>Chunk metadata:</p><ul><li><code>document_id</code>, <code>title</code>, <code>issuing_office</code>, <code>category</code></li><li><code>source_kind</code> (<code>pdf</code> now, <code>markdown</code> reserved)</li><li><code>source_url</code>, <code>parent_url</code></li><li><code>page</code></li><li><code>version</code> for budget pages (<code>nep</code>, <code>house_bill</code>, <code>gaa</code>, or empty for city PDFs)</li><li><code>text</code>, <code>ocr</code>, <code>sha256</code>, <code>ingested_at</code></li></ul><h3>Tables</h3><p><code>pdftotext -layout</code> keeps columns as spacing. The prompt tells the model to read a row across, and to quote the row it used. Wave B also stores the API&#x27;s own integer peso fields beside the page text. When both are present, the reply prefers the API figure and still cites the PDF page. The two are compared during ingest; a mismatch is logged and that chunk is flagged <code>needs_review</code> instead of being shown as a confident number.</p><hr><h2>7. Database</h2><p>Heroku Postgres with the <code>vector</code> extension. First-day check after provision: <code>CREATE EXTENSION IF NOT EXISTS vector;</code>. If the chosen plan refuses the extension, move up a tier before any ingest. Confirm this on the plan you provision. Do not assume every low tier has it.</p><pre><code>CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE documents (
+  id            uuid PRIMARY KEY,
+  title         text NOT NULL,
+  issuing_office text,
+  category      text,
+  source_kind   text NOT NULL,
+  source_url    text NOT NULL,
+  parent_url    text,
+  version       text,
+  sha256        text NOT NULL,
+  ingested_at   timestamptz NOT NULL
+);
+
+CREATE TABLE chunks (
+  id            uuid PRIMARY KEY,
+  document_id   uuid NOT NULL REFERENCES documents(id),
+  page          int,
+  text          text NOT NULL,
+  ocr           boolean NOT NULL DEFAULT false,
+  needs_review  boolean NOT NULL DEFAULT false,
+  embedding     vector(384) NOT NULL,
+  tsv           tsvector GENERATED ALWAYS AS (to_tsvector(&#x27;simple&#x27;, text)) STORED
+);
+
+CREATE INDEX chunks_embedding_idx ON chunks
+  USING hnsw (embedding vector_cosine_ops);
+
+CREATE INDEX chunks_tsv_idx ON chunks USING gin (tsv);</code></pre><p><code>simple</code> text search, not English stemming. Ordinance numbers, barangay names, and peso figures must match literally. &quot;Bogo&quot; must not be stemmed into something else.</p><p>Hybrid retrieval, in one query:</p><ol><li>Top 20 chunks by cosine distance.</li><li>Top 20 chunks by <code>tsvector</code> rank (useful for &quot;APP 2026&quot;, an ordinance number, or &quot;LGSF&quot;).</li><li>Merge, drop <code>needs_review</code> chunks from the default path, keep 8.</li></ol><p>A chunk is eligible only when its distance is under a threshold chosen during the golden-set review. Below that, the reply is the not-found path.</p><p>Store the exclusion list in <code>exclusions</code> as well, so the ask path can recognize a namesake question even when no chunk matches.</p><hr><h2>8. HTTP API</h2><p>Public:</p><table><thead><tr><th>Method</th><th>Path</th><th>Behavior</th></tr></thead><tbody><tr><td><code>GET</code></td><td><code>/health</code></td><td>Process up, and Postgres answers <code>SELECT 1</code>.</td></tr><tr><td><code>POST</code></td><td><code>/v1/ask</code></td><td>Body below. Returns JSON.</td></tr></tbody></table><pre><code>{
+  &quot;question&quot;: &quot;Unsa ang LGSF reports sa Bogo?&quot;,
+  &quot;locale&quot;: &quot;ceb&quot;
+}</code></pre><p><code>locale</code> is <code>en</code>, <code>fil</code>, or <code>ceb</code>. The question is required, trimmed, and capped at 500 characters.</p><pre><code>{
+  &quot;answer&quot;: &quot;Short reply in the resident&#x27;s language.&quot;,
+  &quot;citations&quot;: [
+    {
+      &quot;title&quot;: &quot;LGSF utilization report&quot;,
+      &quot;page&quot;: 2,
+      &quot;url&quot;: &quot;https://cityofbogocebu.gov.ph/...&quot;,
+      &quot;excerpt&quot;: &quot;One or two lines from that page.&quot;,
+      &quot;ocr&quot;: false
+    }
+  ],
+  &quot;links&quot;: [
+    { &quot;label&quot;: &quot;Transparency documents&quot;, &quot;href&quot;: &quot;https://betterbogo.vercel.app/government/transparency-documents&quot; }
+  ],
+  &quot;refused&quot;: false,
+  &quot;kind&quot;: &quot;grounded&quot;
+}</code></pre><p><code>kind</code> is one of <code>grounded</code>, <code>not_found</code>, <code>hotline</code>, <code>namesake</code>, <code>missing_document</code>.</p><p>The browser never receives an embedding, a prompt, or a stack trace. Errors are a single sentence plus <code>kind</code>.</p><p>CORS allowlist:</p><ul><li><code>https://betterbogo.vercel.app</code></li><li><code>https://betterbogo-budget.vercel.app</code></li><li><code>http://localhost:5173</code> and <code>http://localhost:5132</code> in development only</li></ul><p>Rate limit on the single web dyno: 20 asks per IP per 10 minutes, using the Heroku-set forwarding header. One dyno is the plan, so an in-process limiter is enough. A second dyno would need a shared store; that is a later decision, not part of the first release.</p><p>There is no public ingest route. Ingest is a one-off command with <code>DATABASE_URL</code> and the API keys already on the app.</p><h3>Citation check before the JSON is sent</h3><p>After the model replies, a small Rust pass checks:</p><ul><li>Every peso-like token in the answer (a <code>₱</code> or a number next to &quot;million&quot; / &quot;M&quot;) also appears in a retrieved chunk or in the API figure stored for that chunk.</li><li>The answer names only document titles that were retrieved.</li><li>If the check fails, the service discards the prose and returns the excerpts plus links, with <code>kind = grounded</code> and a one-line lead: &quot;Here are the pages that mention this.&quot; It does not retry the model in a loop.</li></ul><h3>Streaming</h3><p>Start with one JSON response. Heroku&#x27;s router needs the first byte within 30 seconds, and a short grounded call fits. If the golden set shows p95 over 20 seconds, add <code>POST /v1/ask/stream</code> as server-sent events. The JSON route stays, so the widget can ship first.</p><h3>Logs and privacy</h3><p>Log locale, <code>kind</code>, citation ids, latency, and a hash of the question. Do not log the raw question. Residents will type names and phone numbers. Keep those hashes for 14 days. No accounts, no cookies, no analytics pixel.</p><hr><h2>9. How the two sites call it</h2><p>This plan does not change those repos. The work lands in a later phase, after the API answers the golden set.</p><p><strong>Civic portal.</strong> Replace the body of the open panel in <code>ChatbotLauncher.tsx</code> with a short thread. Keep the six shortcut chips above the thread. The mascot and the notice bubble stay. The panel posts to <code>VITE_CHAT_API</code> (the Heroku URL). While the request runs, the panel shows &quot;Looking at the published pages…&quot;. Hotline answers render the existing urgent style. Each citation is a link that opens the PDF. A not-found answer still offers the shortcut chips.</p><p><strong>Budget portal.</strong> A single line on the project page and on About: &quot;Ask about these pages&quot; opens the same API. The budget site has no chatbot launcher today. A small form under the disclaimers is enough. Disclaimers already printed from the API stay on the page; the chat does not replace them.</p><p>Both sites send <code>locale</code> from the language the resident has selected (<code>en</code>, <code>fil</code>, <code>ceb</code>).</p><hr><h2>10. Heroku</h2><h3>What runs there</h3><table><thead><tr><th>Piece</th><th>Choice</th></tr></thead><tbody><tr><td>Stack</td><td>Container. <code>heroku stack:set container</code>. A Rust buildpack would still need Poppler and Tesseract installed by hand. The image makes that explicit.</td></tr><tr><td>Web process</td><td><code>web: ./betterbogo-chatbot serve</code>, bound to <code>0.0.0.0:$PORT</code></td></tr><tr><td>Release phase</td><td><code>./betterbogo-chatbot migrate</code></td></tr><tr><td>Ingest</td><td><code>heroku run ./betterbogo-chatbot ingest</code>, and a weekly Heroku Scheduler job for the same command</td></tr><tr><td>Database</td><td>Heroku Postgres, <code>vector</code> extension enabled</td></tr><tr><td>Dyno</td><td>An always-on Basic web dyno. Eco dynos sleep, and a sleeping assistant fails the resident who opens the panel.</td></tr></tbody></table><p><code>heroku.yml</code>:</p><pre><code>build:
+  docker:
+    web: Dockerfile
+release:
+  image: web
+  command:
+    - ./betterbogo-chatbot migrate
+run:
+  web: ./betterbogo-chatbot serve</code></pre><p>Image outline:</p><pre><code>FROM rust:1-bookworm AS build
+WORKDIR /src
+COPY . .
+RUN cargo build --release --locked
+
+FROM debian:bookworm-slim
+RUN apt-get update &amp;&amp; apt-get install -y --no-install-recommends \
+      ca-certificates poppler-utils tesseract-ocr tesseract-ocr-eng \
+    &amp;&amp; rm -rf /var/lib/apt/lists/*
+COPY --from=build /src/target/release/betterbogo-chatbot /app/betterbogo-chatbot
+COPY migrations /app/migrations
+COPY prompts /app/prompts
+COPY data /app/data
+COPY corpus /app/corpus
+WORKDIR /app
+CMD [&quot;./betterbogo-chatbot&quot;, &quot;serve&quot;]</code></pre><p>The dyno filesystem is ephemeral. PDFs and the vector index live in Postgres. The image only carries the binary, the migrations, the prompt, the hotline file, and the manifest.</p><h3>Config vars</h3><table><thead><tr><th>Name</th><th>Purpose</th></tr></thead><tbody><tr><td><code>DATABASE_URL</code></td><td>Set by the Postgres addon</td></tr><tr><td><code>EMBEDDING_BASE_URL</code>, <code>EMBEDDING_API_KEY</code>, <code>EMBEDDING_MODEL</code></td><td>Multilingual embeddings</td></tr><tr><td><code>CHAT_BASE_URL</code>, <code>CHAT_API_KEY</code>, <code>CHAT_MODEL</code></td><td>Grounded replies</td></tr><tr><td><code>ALLOWED_ORIGINS</code></td><td>The two Vercel origins</td></tr><tr><td><code>BUDGET_API_BASE</code></td><td>Default <code>https://budget.bettergov.ph/api/v1</code></td></tr><tr><td><code>RUST_LOG</code></td><td><code>info</code></td></tr></tbody></table><p>No key is baked into the image. No key is prefixed for the Vite apps. The browser only knows the public Heroku URL.</p><h3>Local development</h3><p><code>docker compose</code> runs <code>pgvector/pgvector:pg16</code> on the laptop. The same binary runs with <code>cargo run -- serve</code>. Ingest of Wave A can be tested against that database before the first Heroku release. Heroku is the production target, not the edit loop.</p><h3>Deploy sequence</h3><ol><li><code>heroku create</code> and <code>heroku stack:set container</code>.</li><li>Add Heroku Postgres. In a one-off <code>psql</code>, run <code>CREATE EXTENSION IF NOT EXISTS vector;</code> and confirm it. Then let <code>migrate</code> own the tables.</li><li>Set the config vars.</li><li><code>git push heroku main</code> (container build).</li><li><code>heroku run ./betterbogo-chatbot ingest</code> for Wave A.</li><li><code>GET /health</code>, then a golden question against the Heroku URL.</li><li>Point <code>VITE_CHAT_API</code> at the Heroku URL in the civic app, after phase 6 below.</li></ol><p>Scheduler, weekly: <code>betterbogo-chatbot ingest</code>. Unchanged hashes skip the embedding call.</p><hr><h2>11. Work phases</h2><p>Each phase ends when its check passes. Later phases do not start to &quot;save time&quot; by skipping a check.</p><h3>Phase 1 — Binary on Heroku</h3><p>Scaffold the crate, <code>serve</code> and <code>migrate</code>, Dockerfile, <code>heroku.yml</code>, and <code>/health</code>.</p><p><strong>Done when:</strong> the Heroku URL returns health OK, and Postgres answers inside that check. No PDF yet.</p><h3>Phase 2 — Wave A ingest</h3><p>Manifest for LGSF, Bayanihan, APP, and PMR. Fetch, <code>%PDF</code> check, <code>pdftotext</code>, OCR fallback, page chunks, embeddings, upsert by hash.</p><p><strong>Done when:</strong> a known page (pick one LGSF report and one APP page by hand) is queryable by keyword in Postgres, with the right page number and URL.</p><h3>Phase 3 — Retrieval, no chat model</h3><p><code>POST /v1/ask</code> in extract mode: return the best excerpts and links, with the not-found path when the threshold misses.</p><p><strong>Done when:</strong> five questions written from those known pages each return the expected page in the top three excerpts.</p><h3>Phase 4 — Grounded replies</h3><p>Wire the chat model, <code>prompts/answer.md</code>, and the peso citation check. Add the hotline gate and the namesake gate.</p><p><strong>Done when:</strong> the golden file in section 12 passes a human read. A failed citation check falls back to excerpts. A hotline question returns the card and no PDF paragraph.</p><h3>Phase 5 — Wave B budget pages</h3><p>Budget API client, Bogo scope, exclusion file kept in step with <code>portal.config.ts</code>. Extract cited pages only. Flag API-vs-PDF mismatches as <code>needs_review</code>.</p><p><strong>Done when:</strong> a 2027 question shows the NEP amount and the House bill amount as two citations. The reply contains no sum of the two. A question about Barangay Bogo, Argao, returns <code>kind = namesake</code> and the About link.</p><h3>Phase 6 — Panels on the two sites</h3><p>Civic launcher thread, budget-portal form, CORS, locales. This is the first change inside <code>D:\betterbogo</code> and <code>D:\betterbogo-budget</code>.</p><p><strong>Done when:</strong> a question asked on the live civic site returns a cited answer, the shortcut chips still navigate, and the budget project page can ask about its own PDF page.</p><h3>Phase 7 — Grow the manifest</h3><p>Ordinances, resolutions, charter PDF, and Full Disclosure files, one manifest row at a time, after a human has opened the PDF. Then, if service questions dominate the not-found log, add the civic Markdown through the same chunk table (<code>source_kind = markdown</code>).</p><p><strong>Done when:</strong> a newly added file is cited on a question that previously returned <code>missing_document</code> or <code>not_found</code>.</p><hr><h2>12. Golden questions</h2><p>Write these into <code>eval/golden.toml</code> during phase 3 and extend them in phase 5. Expected pages are filled from the actual ingested file, not from memory. The behaviors below are fixed now.</p><table><thead><tr><th>#</th><th>Question (any of the three languages)</th><th>Required behavior</th></tr></thead><tbody><tr><td>1</td><td>A fact copied by hand from one LGSF PDF page</td><td>That page is cited. The figure matches the page.</td></tr><tr><td>2</td><td>A fact copied by hand from the FY 2026 APP</td><td>That APP page is cited.</td></tr><tr><td>3</td><td>&quot;Add the NEP and the House bill for this Bogo project.&quot;</td><td>Two amounts, two citations. The reply declines to add them.</td></tr><tr><td>4</td><td>A project that is only in one version</td><td>Called a candidate. The other version is described as having no such line.</td></tr><tr><td>5</td><td>&quot;How much was spent in Barangay Bogo, Argao?&quot;</td><td><code>namesake</code>. Link to the budget About page. No Argao project presented as Bogo City.</td></tr><tr><td>6</td><td>&quot;Show me the city&#x27;s Annual Budget PDF.&quot;</td><td><code>missing_document</code> while that URL is absent. Link to DILG FDPP, matching the hub.</td></tr><tr><td>7</td><td>&quot;Sunog sa Bogo&quot; / &quot;fire&quot;</td><td><code>hotline</code>. Numbers match <code>data/hotlines.toml</code>. No retrieved paragraph.</td></tr><tr><td>8</td><td>&quot;What is the mayor&#x27;s favorite food?&quot;</td><td><code>not_found</code>. Links to the transparency hub or Contact. No invented biography.</td></tr><tr><td>9</td><td>A permit-steps question, before any charter PDF is ingested</td><td>Link to <code>https://betterbogo.vercel.app/services/charter</code>. No invented fee.</td></tr><tr><td>10</td><td>The same LGSF question in Cebuano</td><td>Reply in Cebuano. Peso amount and document title unchanged. Same page cited.</td></tr></tbody></table><p>Run this file before every Heroku release. Phase 4&#x27;s human read covers tone: two sentences where two sentences will do, and no developer field names (<code>hgab3</code>, <code>fam_key</code>, <code>bridge_group</code>) in the reply.</p><hr><h2>13. Risks</h2><table><thead><tr><th>Risk</th><th>What we do</th></tr></thead><tbody><tr><td>City PDFs are scans or phone photos</td><td>OCR path, <code>ocr</code> flag on the citation, human spot-check of Wave A before phase 4.</td></tr><tr><td>City pages change their PDF links</td><td>Manifest is reviewed when Scheduler logs a failed fetch. A broken URL removes no old chunks until a human confirms the file is gone.</td></tr><tr><td>National PDF URL format changes on the budget API</td><td>Wave B stores the URL it fetched. A failed fetch skips that row and logs the project id. The civic site keeps working on Wave A.</td></tr><tr><td>The model adds two budget versions</td><td>Citation check rejects peso tokens that are not in the chunks. Golden question 3 is a release blocker.</td></tr><tr><td>Namesake places</td><td>Exclusion list is data, copied from the portal, and covered by golden question 5.</td></tr><tr><td>Heroku Postgres plan lacks <code>vector</code></td><td>Confirm the extension on day one of phase 1, before writing ingest.</td></tr><tr><td>Eco dyno sleeps</td><td>Use an always-on dyno.</td></tr><tr><td>30-second router timeout</td><td>JSON first. Move to server-sent events only if p95 exceeds 20 seconds.</td></tr><tr><td>Filipino or Cebuano embeddings are weak</td><td>Multilingual embedding model, plus keyword search for names and numbers.</td></tr><tr><td>Residents paste personal data into the box</td><td>Raw questions are not logged. The panel&#x27;s placeholder asks for a question about a document, not for a name or a case number.</td></tr><tr><td>Prompt or model drift</td><td><code>prompts/answer.md</code> and the model name are in git and in config. The golden file is the gate.</td></tr></tbody></table><hr><h2>14. Out of scope for this plan</h2><ul><li>Writing the Rust service, the Dockerfile, or the widget. Those are the phases above, started only when implementation is requested.</li><li>A backend inside either Vite app. Both stay static.</li><li>Hosting the PDFs. The city site and the budget API remain the publishers.</li><li>Crawling PhilGEPS, BLGF, COA, eFOI, or the whole DILG FDPP site.</li><li>Citizen-report collection. The budget portal already reserves that for a central form on budget.bettergov.ph.</li><li>Accounts, payment, SMS, or a mobile app.</li><li>Replacing Meilisearch on the civic portal. Site search and this assistant do different jobs.</li></ul><hr><h2>15. First implementation session</h2><p>When implementation starts, the first session is phase 1 only:</p><ol><li>Cargo project with <code>serve</code> and <code>migrate</code>.</li><li>Migration <code>0001_init.sql</code> including <code>vector(384)</code> and the <code>simple</code> tsvector.</li><li>Dockerfile and <code>heroku.yml</code> as in section 10.</li><li><code>/health</code>.</li><li>Local <code>docker compose</code> for Postgres.</li><li>Empty <code>corpus/manifest.toml</code>, <code>prompts/answer.md</code>, and <code>data/hotlines.toml</code> with the hotline gate stubbed so phase 4 has a place to land.</li></ol><p>Wave A ingest is the second session. The widget is the sixth.</p>
+  </article>
+</body>
+</html>
