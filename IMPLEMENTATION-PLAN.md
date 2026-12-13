@@ -1,11 +1,11 @@
 # BetterBogo PDF RAG Chatbot — Implementation Plan
 
-**Project:** `betterbogo-chatbot`
-**Date:** 12 December 2026
-**Status:** Plan only. No service code in this document.
-**Language of the service:** Rust
-**Production host:** Heroku (API only)
-**Frontends that stay where they are:** [betterbogo.vercel.app](https://betterbogo.vercel.app) and [betterbogo-budget.vercel.app](https://betterbogo-budget.vercel.app)
+- **Project:** `betterbogo-chatbot`
+- **Date:** 12 December 2026
+- **Status:** Plan only. No service code in this document.
+- **Language of the service:** Rust
+- **Production host:** Heroku (API only)
+- **Frontends that stay where they are:** [betterbogo.vercel.app](https://betterbogo.vercel.app) and [betterbogo-budget.vercel.app](https://betterbogo-budget.vercel.app)
 
 This plan describes a small Rust service that answers citizen questions from published PDFs about the City of Bogo, Cebu, and shows the page it used. The two existing sites remain static Vite apps on Vercel. They gain a chat panel that calls this service. The service does not replace the budget portal, the transparency hub, or the Citizen's Charter.
 

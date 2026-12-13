@@ -1,0 +1,9 @@
+build:
+  docker:
+    web: Dockerfile
+release:
+  image: web
+  command:
+    - ./betterbogo-chatbot migrate
+run:
+  web: ./betterbogo-chatbot serve

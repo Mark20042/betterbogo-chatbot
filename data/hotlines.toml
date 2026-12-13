@@ -1,0 +1,39 @@
+# Copied from the BetterBogo Contact page. The ask path does not serve this card yet.
+source_url = "https://betterbogo.vercel.app/contact"
+guide_url = "https://betterbogo.vercel.app/services/disaster-preparedness/emergency-hotlines-and-disaster-response"
+
+[[lines]]
+id = "national"
+title = "National emergency hotline"
+numbers = ["911"]
+note = "Police, fire, medical, and other urgent emergencies anywhere in the city."
+
+[[lines]]
+id = "command_center"
+title = "Bogo City Command Center"
+numbers = ["0995-614-6128"]
+note = "City command center for fire, medical, disaster, and urgent incidents in Bogo."
+
+[[lines]]
+id = "cbdrrmo"
+title = "CBDRRMO operations"
+numbers = ["0945-685-2435"]
+note = "Disaster response, rescue, and evacuation coordination, staffed 24 hours a day."
+
+[[lines]]
+id = "police"
+title = "Bogo City Police Station"
+numbers = ["0905-600-2028", "0921-236-5637"]
+note = "Police response, blotter reports, and public safety assistance."
+
+[[lines]]
+id = "fire"
+title = "Bogo City Fire Station"
+numbers = ["0917-127-9158"]
+note = "Fire response, rescue assistance, and fire safety inspections."
+
+[[lines]]
+id = "medical"
+title = "Emergency medical services"
+numbers = ["(032) 434-7204"]
+note = "Call Cebu Provincial Hospital – Bogo City for urgent medical help."
