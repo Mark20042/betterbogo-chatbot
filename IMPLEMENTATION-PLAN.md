@@ -2,12 +2,12 @@
 
 - **Project:** `betterbogo-chatbot`
 - **Date:** 12 December 2026
-- **Status:** Plan only. No service code in this document.
-- **Language of the service:** Rust
+- **Status:** Phase 1 service is Python. See README.md for the virtualenv.
+- **Language of the service:** Python
 - **Production host:** Heroku (API only)
 - **Frontends that stay where they are:** [betterbogo.vercel.app](https://betterbogo.vercel.app) and [betterbogo-budget.vercel.app](https://betterbogo-budget.vercel.app)
 
-This plan describes a small Rust service that answers citizen questions from published PDFs about the City of Bogo, Cebu, and shows the page it used. The two existing sites remain static Vite apps on Vercel. They gain a chat panel that calls this service. The service does not replace the budget portal, the transparency hub, or the Citizen's Charter.
+This plan describes a small Python service that answers citizen questions from published PDFs about the City of Bogo, Cebu, and shows the page it used. The two existing sites remain static Vite apps on Vercel. They gain a chat panel that calls this service. The service does not replace the budget portal, the transparency hub, or the Citizen's Charter.
 
 ---
 
@@ -169,7 +169,7 @@ Heroku one-off / Scheduler
 
 One binary, three subcommands: `serve`, `migrate`, `ingest`. The web dyno only serves. Ingest runs as `heroku run` or Heroku Scheduler so a large PDF never occupies a citizen request.
 
-The generative model and the embedding model are HTTPS APIs. A Heroku web dyno has no GPU, a hard memory ceiling, and a 30-second window to send the first byte. Loading a chat model inside the dyno does not fit. The Rust process owns retrieval, the prompt, the citation check, and the HTTP contract. Swapping the vendor is an environment variable, as long as the vendor speaks chat-completions and embeddings.
+The generative model and the embedding model are HTTPS APIs. A Heroku web dyno has no GPU, a hard memory ceiling, and a 30-second window to send the first byte. Loading a chat model inside the dyno does not fit. The Python process owns retrieval, the prompt, the citation check, and the HTTP contract. Swapping the vendor is an environment variable, as long as the vendor speaks chat-completions and embeddings.
 
 Recommended default models:
 
@@ -439,13 +439,13 @@ The dyno filesystem is ephemeral. PDFs and the vector index live in Postgres. Th
 | `CHAT_BASE_URL`, `CHAT_API_KEY`, `CHAT_MODEL` | Grounded replies |
 | `ALLOWED_ORIGINS` | The two Vercel origins |
 | `BUDGET_API_BASE` | Default `https://budget.bettergov.ph/api/v1` |
-| `RUST_LOG` | `info` |
+| `LOG_LEVEL` | `info` |
 
 No key is baked into the image. No key is prefixed for the Vite apps. The browser only knows the public Heroku URL.
 
 ### Local development
 
-`docker compose` runs `pgvector/pgvector:pg16` on the laptop. The same binary runs with `cargo run -- serve`. Ingest of Wave A can be tested against that database before the first Heroku release. Heroku is the production target, not the edit loop.
+`docker compose` runs `pgvector/pgvector:pg16` on the laptop. The same program runs with `python -m betterbogo_chatbot serve` from the project virtualenv. Ingest of Wave A can be tested against that database before the first Heroku release. Heroku is the production target, not the edit loop.
 
 ### Deploy sequence
 
@@ -564,7 +564,7 @@ Run this file before every Heroku release. Phase 4's human read covers tone: two
 
 When implementation starts, the first session is phase 1 only:
 
-1. Cargo project with `serve` and `migrate`.
+1. Python package with `serve` and `migrate`, installed from `requirements.txt` inside a virtualenv.
 2. Migration `0001_init.sql` including `vector(384)` and the `simple` tsvector.
 3. Dockerfile and `heroku.yml` as in section 10.
 4. `/health`.

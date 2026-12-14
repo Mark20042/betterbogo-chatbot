@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bogo Assistant — sample</title>
+<style>
+  :root {
+    --ink: #0b3357;
+    --ink-2: #2c4a66;
+    --ink-4: #6b8299;
+    --rule: #d6e2ee;
+    --paper: #ffffff;
+    --paper-2: #f2f7fb;
+    --navy: #12578f;
+    --navy-2: #0f4b7d;
+    --navy-ink: #0a3557;
+    --tint: #e7f0f8;
+    --red: #d21b22;
+    --sage: #588157;
+    --moss: #a3b18a;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    color: var(--ink);
+    background: var(--paper-2);
+    font-family: "Segoe UI", Calibri, sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  .app {
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 20px;
+    background: var(--navy-2);
+    color: #f4f7fb;
+    border-bottom: 4px solid var(--moss);
+  }
+  .mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--navy-ink);
+    border: 2px solid var(--moss);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  header p { margin: 1px 0 0; font-size: 12px; color: #d5e4f2; }
+  .spacer { flex: 1; }
+  .locales { display: flex; gap: 4px; }
+  .locales button, .sample-tag {
+    border: 1px solid transparent;
+    background: transparent;
+    color: #d5e4f2;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .locales button[aria-pressed="true"] {
+    background: #fff;
+    color: var(--navy-ink);
+  }
+  .sample-tag {
+    border-color: rgba(255,255,255,0.35);
+  }
+  .split {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(340px, 440px) 1fr;
+  }
+  .chat, .pdf {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .chat { background: var(--paper); border-right: 1px solid var(--rule); }
+  .chips {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .chips button {
+    flex: 0 0 auto;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .chips button:hover { border-color: var(--navy); background: var(--tint); color: var(--navy); }
+  .log {
+    flex: 1;
+    overflow: auto;
+    padding: 16px 14px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .msg { max-width: 92%; }
+  .msg.user { align-self: flex-end; }
+  .bubble {
+    padding: 10px 12px;
+    border-radius: 16px;
+  }
+  .msg.user .bubble {
+    background: var(--navy-2);
+    color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.bot .bubble {
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    border-bottom-left-radius: 4px;
+  }
+  .msg.bot.hotline .bubble { border-color: #f0c2c4; background: #fff6f6; }
+  .who {
+    margin: 0 0 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+  }
+  .msg.user .who { text-align: right; }
+  .bubble p { margin: 0; }
+  .nums { margin: 8px 0 0; padding: 0; list-style: none; }
+  .nums li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid #f0c2c4; }
+  .nums b { font-variant-numeric: tabular-nums; color: var(--red); }
+  .cite {
+    margin-top: 8px;
+    display: flex;
+    width: 100%;
+    text-align: left;
+    gap: 8px;
+    align-items: center;
+    border: 1px solid var(--rule);
+    background: #fff;
+    border-radius: 10px;
+    padding: 8px 10px;
+    color: var(--navy);
+  }
+  .cite strong { display: block; font-size: 13px; }
+  .cite span { display: block; font-size: 12px; color: var(--ink-2); font-weight: 500; }
+  .cite[aria-current="true"] { border-color: var(--navy); background: var(--tint); }
+  .composer {
+    display: flex;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid var(--rule);
+    background: var(--paper);
+  }
+  .composer input {
+    flex: 1;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    padding: 10px 14px;
+    color: var(--ink);
+    background: var(--paper-2);
+  }
+  .composer input:focus { outline: 2px solid var(--navy); background: #fff; }
+  .composer button {
+    border: 0;
+    border-radius: 999px;
+    background: var(--navy);
+    color: #fff;
+    font-weight: 700;
+    padding: 0 16px;
+  }
+  .composer button:hover { background: var(--navy-ink); }
+  .pdf { background: #d7e1ea; }
+  .pdf-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: #fff;
+    border-bottom: 1px solid var(--rule);
+  }
+  .pdf-bar h2 { margin: 0; font-size: 14px; }
+  .pdf-bar p { margin: 2px 0 0; font-size: 12px; color: var(--ink-2); }
+  .pdf-bar a {
+    margin-left: auto;
+    color: var(--navy);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .stage { flex: 1; min-height: 0; padding: 12px; }
+  .stage iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #fff;
+    box-shadow: 0 16px 40px -28px rgba(10, 53, 87, 0.8);
+  }
+  .pending { color: var(--ink-4); }
+  @media (max-width: 860px) {
+    .split { grid-template-columns: 1fr; grid-template-rows: 1fr 46vh; }
+    .chat { border-right: 0; border-bottom: 1px solid var(--rule); }
+    header { align-items: flex-start; flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="mark" aria-hidden="true">B</div>
+    <div>
+      <h1>Bogo Assistant</h1>
+      <p>City of Bogo, Cebu · a cited page opens beside the reply</p>
+    </div>
+    <div class="spacer"></div>
+    <div class="locales" role="group" aria-label="Language">
+      <button type="button" data-locale="en" aria-pressed="true">EN</button>
+      <button type="button" data-locale="fil" aria-pressed="false">FIL</button>
+      <button type="button" data-locale="ceb" aria-pressed="false">CEB</button>
+    </div>
+    <span class="sample-tag">Sample</span>
+  </header>
+  <div class="split">
+    <section class="chat" aria-label="Assistant">
+      <div class="chips" id="chips"></div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <form class="composer" id="form">
+        <input id="question" name="question" autocomplete="off" maxlength="500">
+        <button type="submit" id="send">Ask</button>
+      </form>
+    </section>
+    <section class="pdf" aria-label="Cited PDF">
+      <div class="pdf-bar">
+        <div>
+          <h2 id="pdf-title">Answer scope</h2>
+          <p id="pdf-meta">Page 8</p>
+        </div>
+        <a id="pdf-open" href="../BetterBogo-PDF-RAG-Chatbot-Plan.pdf#page=8" target="_blank" rel="noopener">Open the file</a>
+      </div>
+      <div class="stage">
+        <iframe id="pdf-frame" title="Cited PDF page" src="../BetterBogo-PDF-RAG-Chatbot-Plan.pdf?cited=8#page=8&zoom=page-fit&navpanes=0&pagemode=none"></iframe>
+      </div>
+    </section>
+  </div>
+</div>
+<script>
+const PDF = "../BetterBogo-PDF-RAG-Chatbot-Plan.pdf";
+const ui = {
+  en: {
+    ask: "Ask",
+    placeholder: "Ask about a published document, not a name or a case number",
+    you: "You",
+    bot: "Bogo Assistant",
+    looking: "Looking at the published pages…",
+    page: "Page",
+    open: "Open the file",
+    cited: "Cited page",
+    chips: ["2027 proposals", "Add the two versions", "Fire in Bogo", "Barangay Bogo, Argao", "Annual Budget PDF", "Permit fee"]
+  },
+  fil: {
+    ask: "Tanong",
+    placeholder: "Magtanong tungkol sa isang dokumento, hindi pangalan o case number",
+    you: "Ikaw",
+    bot: "Bogo Assistant",
+    looking: "Tinitingnan ang mga nailathalang pahina…",
+    page: "Pahina",
+    open: "Buksan ang file",
+    cited: "Sinasabing pahina",
+    chips: ["Mungkahi sa 2027", "Pagsamahin ang dalawa", "Sunog sa Bogo", "Barangay Bogo, Argao", "Annual Budget PDF", "Bayad sa permit"]
+  },
+  ceb: {
+    ask: "Pangutana",
+    placeholder: "Pangutana bahin sa usa ka dokumento, dili ngalan o case number",
+    you: "Ikaw",
+    bot: "Bogo Assistant",
+    looking: "Gitan-aw ang mga gimantala nga panid…",
+    page: "Panid",
+    open: "Ablihi ang file",
+    cited: "Gikutlo nga panid",
+    chips: ["Mga sugyot 2027", "Idugang ang duha", "Sunog sa Bogo", "Barangay Bogo, Argao", "Annual Budget PDF", "Bayad sa permit"]
+  }
+};
+const answers = [
+  {
+    test: /2027|proposal|mungkahi|sugyot|174/,
+    page: 8,
+    title: "National figures the hub already published",
+    text: {
+      en: "FY 2027 national proposals that name Bogo City are ₱174.7 million across 3 lines. These are proposals, not law. They are not added to city-hall income.",
+      fil: "Ang mga mungkahing pambansang proyekto para sa 2027 na tumutukoy sa Bogo City ay ₱174.7 million sa 3 linya. Mungkahi pa lang ito, hindi pa batas. Hindi ito idinadagdag sa kita ng City Hall.",
+      ceb: "Ang mga gisugyot nga nasudnong proyekto sa 2027 nga nagngalan og Bogo City kay ₱174.7 million sa 3 ka linya. Mga sugyot pa kini, dili pa balaod. Dili kini idugang sa kita sa City Hall."
+    }
+  },
+  {
+    test: /add|total|pagsama|idugang|nep|house bill/,
+    page: 7,
+    title: "Two budget versions stay side by side",
+    text: {
+      en: "The NEP and the House bill are two versions of one proposal. Each amount keeps its own page. This reply does not add them.",
+      fil: "Ang NEP at ang House bill ay dalawang bersyon ng isang mungkahi. May sariling pahina ang bawat halaga. Hindi sila pinagsasama rito.",
+      ceb: "Ang NEP ug ang House bill duha ka bersyon sa usa ka sugyot. Ang matag kantidad adunay kaugalingong panid. Dili kini idugang."
+    }
+  },
+  {
+    test: /sunog|fire|baha|flood|pulis|police|rescue|emergency/,
+    page: 14,
+    kind: "hotline",
+    title: "Emergencies use this hotline card only",
+    text: {
+      en: "For a fire, flood, or other urgent danger in Bogo, use this card only.",
+      fil: "Para sa sunog, baha, o iba pang agarang panganib sa Bogo, ito lang ang card.",
+      ceb: "Para sa sunog, baha, o laing dinaliang piligro sa Bogo, kini ra nga card."
+    },
+    lines: [
+      ["911", "National emergency"],
+      ["0995-614-6128", "City Command Center"],
+      ["0917-127-9158", "Bogo City Fire Station"]
+    ]
+  },
+  {
+    test: /argao|bohol|talisay|maasin|namesake/,
+    page: 11,
+    title: "Removed lines: Cebu road name, Argao, Talisay, Bohol",
+    text: {
+      en: "Barangay Bogo, Argao is not the City of Bogo, Cebu. No Argao project is shown as a city project. The public list of 35 removed lines is on the budget About page.",
+      fil: "Ang Barangay Bogo, Argao ay hindi ang City of Bogo, Cebu. Walang proyektong Argao na ipinakikita bilang proyekto ng lungsod. Nasa About page ng budget portal ang 35 linyang inalis.",
+      ceb: "Ang Barangay Bogo, Argao dili ang City of Bogo, Cebu. Walay proyekto sa Argao nga gipakita isip proyekto sa syudad. Ang 35 ka gikuha nga linya anaa sa About page sa budget portal."
+    }
+  },
+  {
+    test: /annual budget|aip|investment program/,
+    page: 17,
+    title: "Full Disclosure files, items 01 to 07",
+    text: {
+      en: "The Annual Budget PDF is not in the library yet, as of December 2026. That gap is not zero. Check DILG FDPP: Region VII, then Cebu, then City of Bogo.",
+      fil: "Wala pa sa library ang Annual Budget PDF, simula Disyembre 2026. Ang kawalan nito ay hindi zero. Tingnan ang DILG FDPP: Region VII, tapos Cebu, tapos City of Bogo.",
+      ceb: "Wala pa sa library ang Annual Budget PDF, sugod Disyembre 2026. Ang kakulang dili zero. Tan-awa ang DILG FDPP: Region VII, unya Cebu, unya City of Bogo."
+    }
+  },
+  {
+    test: /permit|fee|bayad|charter/,
+    page: 19,
+    title: "Lists and images the library does not ingest yet",
+    text: {
+      en: "Fees and steps are not in a PDF in this library yet. This reply does not invent a fee or promise approval. Use the Citizen’s Charter.",
+      fil: "Wala pa sa PDF library ang mga bayad at hakbang. Hindi imbento ang bayad at walang pangakong maaaprubahan. Gamitin ang Citizen’s Charter.",
+      ceb: "Wala pa sa PDF library ang mga bayad ug lakang. Dili imbento ang bayad ug walay saad nga maaprubahan. Gamita ang Citizen’s Charter."
+    }
+  }
+];
+const fallback = {
+  page: 5,
+  title: "What the assistant must refuse",
+  text: {
+    en: "The library has no page for that. No biography or number was invented. Try a published document, or open Contact.",
+    fil: "Walang pahina sa library para diyan. Walang imbento na talambuhay o numero. Subukan ang isang nailathalang dokumento, o buksan ang Contact.",
+    ceb: "Walay panid sa library para niana. Walay giimbento nga kasaysayan o numero. Sulayi ang usa ka gimantala nga dokumento, o ablihi ang Contact."
+  }
+};
+
+let locale = "en";
+const log = document.getElementById("log");
+const chips = document.getElementById("chips");
+const question = document.getElementById("question");
+const frame = document.getElementById("pdf-frame");
+
+function t(key) { return ui[locale][key]; }
+
+function renderChips() {
+  chips.replaceChildren();
+  ui[locale].chips.forEach((label, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", () => ask(sampleQuestion(index)));
+    chips.appendChild(button);
+  });
+  question.placeholder = t("placeholder");
+  document.getElementById("send").textContent = t("ask");
+  document.getElementById("pdf-open").textContent = t("open");
+}
+
+function sampleQuestion(index) {
+  return [
+    "Unsa ang proposed projects sa Bogo for 2027?",
+    "Add the NEP and the House bill for this Bogo project.",
+    "Sunog sa Bogo",
+    "How much was spent in Barangay Bogo, Argao?",
+    "Show me the city's Annual Budget PDF.",
+    "What is the mayor's permit fee?"
+  ][index];
+}
+
+function showPage(page, title) {
+  const href = PDF + "?cited=" + page + "#page=" + page + "&zoom=page-fit&navpanes=0&pagemode=none";
+  frame.src = href;
+  document.getElementById("pdf-title").textContent = title;
+  document.getElementById("pdf-meta").textContent = t("page") + " " + page;
+  document.getElementById("pdf-open").href = PDF + "#page=" + page;
+  document.querySelectorAll(".cite").forEach(button => {
+    if (button.dataset.page === String(page)) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  });
+}
+
+function bubble(role, node, kind) {
+  const item = document.createElement("article");
+  item.className = "msg " + role + (kind ? " " + kind : "");
+  const who = document.createElement("p");
+  who.className = "who";
+  who.textContent = role === "user" ? t("you") : t("bot");
+  item.append(who, node);
+  log.appendChild(item);
+  log.scrollTop = log.scrollHeight;
+  return item;
+}
+
+function ask(text, replyLocale) {
+  const trimmed = text.trim();
+  if (!trimmed) return;
+  const lang = replyLocale || locale;
+  question.value = "";
+  const user = document.createElement("div");
+  user.className = "bubble";
+  user.textContent = trimmed;
+  bubble("user", user);
+
+  const pending = document.createElement("div");
+  pending.className = "bubble";
+  const note = document.createElement("p");
+  note.className = "pending";
+  note.textContent = ui[lang].looking;
+  pending.appendChild(note);
+  const hold = bubble("bot", pending);
+
+  const match = answers.find(item => item.test.test(trimmed.toLowerCase())) || fallback;
+  window.setTimeout(() => {
+    hold.remove();
+    const body = document.createElement("div");
+    body.className = "bubble";
+    const paragraph = document.createElement("p");
+    paragraph.textContent = match.text[lang];
+    body.appendChild(paragraph);
+    if (match.lines) {
+      const list = document.createElement("ul");
+      list.className = "nums";
+      match.lines.forEach(([number, label]) => {
+        const li = document.createElement("li");
+        li.innerHTML = "<span>" + label + "</span><b>" + number + "</b>";
+        list.appendChild(li);
+      });
+      body.appendChild(list);
+    }
+    const cite = document.createElement("button");
+    cite.type = "button";
+    cite.className = "cite";
+    cite.dataset.page = String(match.page);
+    cite.innerHTML = "<span><strong>" + match.title + "</strong><span>" + ui[lang].cited + " · " + ui[lang].page + " " + match.page + "</span></span>";
+    cite.addEventListener("click", () => showPage(match.page, match.title));
+    body.appendChild(cite);
+    bubble("bot", body, match.kind || "");
+    showPage(match.page, match.title);
+  }, 450);
+}
+
+document.getElementById("form").addEventListener("submit", event => {
+  event.preventDefault();
+  ask(question.value);
+});
+document.querySelectorAll(".locales button").forEach(button => {
+  button.addEventListener("click", () => {
+    locale = button.dataset.locale;
+    document.documentElement.lang = locale === "fil" ? "fil" : locale === "ceb" ? "ceb" : "en";
+    document.querySelectorAll(".locales button").forEach(item => {
+      item.setAttribute("aria-pressed", item === button ? "true" : "false");
+    });
+    renderChips();
+  });
+});
+
+renderChips();
+ask("Unsa ang proposed projects sa Bogo for 2027?", "ceb");
+</script>
+</body>
+</html>

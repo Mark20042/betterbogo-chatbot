@@ -4,6 +4,6 @@ build:
 release:
   image: web
   command:
-    - ./betterbogo-chatbot migrate
+    - python -m betterbogo_chatbot migrate
 run:
-  web: ./betterbogo-chatbot serve
+  web: python -m betterbogo_chatbot serve
