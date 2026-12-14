@@ -1,13 +1,19 @@
 # BetterBogo PDF RAG Chatbot — Implementation Plan
 
 - **Project:** `betterbogo-chatbot`
-- **Date:** 12 December 2026
-- **Status:** Phase 1 service is Python. See README.md for the virtualenv.
-- **Language of the service:** Python
-- **Production host:** Heroku (API only)
+- **Date:** 14 December 2026
+- **Status:** Phase 1 is running. Ingest, retrieval, and Gemini replies are not built yet.
+- **Language:** Python 3.13
+- **Chat:** Gemini (`gemini-3.5-flash`), temperature 0, through the Google AI Studio OpenAI-compatible endpoint
+- **Embeddings:** Jina `jina-embeddings-v5-text-small`, 1024 dimensions
+- **Reranker:** Jina `jina-reranker-v3.5`
+- **Vector store:** Qdrant Cloud, collection `betterbogo`
+- **API host:** Heroku, container stack. The browser holds no API keys.
 - **Frontends that stay where they are:** [betterbogo.vercel.app](https://betterbogo.vercel.app) and [betterbogo-budget.vercel.app](https://betterbogo-budget.vercel.app)
 
 This plan describes a small Python service that answers citizen questions from published PDFs about the City of Bogo, Cebu, and shows the page it used. The two existing sites remain static Vite apps on Vercel. They gain a chat panel that calls this service. The service does not replace the budget portal, the transparency hub, or the Citizen's Charter.
+
+How to install and run what exists today: [README.md](README.md). Secrets live in `.env`, copied from `.env.example`.
 
 ---
 
@@ -45,6 +51,8 @@ Headline figures already published on the hub, as of that December 2026 check:
 
 The bot must keep national budget lines and local city-hall totals in separate answers. Adding them would invent a number neither document published.
 
+The answer-scope PDF in this repo (`BetterBogo-PDF-RAG-Chatbot-Plan.pdf`, source `corpus/answer-scope.html`) is the rule book: one page is one complete rule. `preview/index.html` is a scripted sample of the chat-beside-PDF layout. It does not call Gemini, Jina, or Qdrant.
+
 ---
 
 ## 3. Product rules
@@ -73,7 +81,7 @@ As of December 2026, `cityofbogocebu.gov.ph/full-disclosure-policy/` and `/trans
 
 ### Emergencies skip retrieval
 
-A question about fire, police, flood, or rescue returns the hotline card published on the civic Contact page. Numbers live in a small file in this repo, copied from that page, with the page URL. Retrieval is not allowed to invent or "correct" a hotline.
+A question about fire, police, flood, or rescue returns the hotline card published on the civic Contact page. Numbers live in `data/hotlines.toml`, copied from that page, with the page URL. Retrieval is not allowed to invent or "correct" a hotline.
 
 ### Language
 
@@ -98,8 +106,6 @@ Redirects that leave the allowlist are dropped. A file must start with `%PDF`. S
 
 ### Wave A — city PDFs that are already files
 
-These are the records the transparency hub marks as PDF files on the city website:
-
 | Set | Where it lives | Notes for ingest |
 | --- | --- | --- |
 | LGSF quarterly reports | `https://cityofbogocebu.gov.ph/lgsf/` | 16 reports through 30 September 2026. FDP item 07, status published. |
@@ -107,7 +113,7 @@ These are the records the transparency hub marks as PDF files on the city websit
 | Annual Procurement Plan | `https://cityofbogocebu.gov.ph/app/` | FY 2026 APP plus Updated APP 1, 2, and 3. |
 | Procurement Monitoring Report | `https://cityofbogocebu.gov.ph/pmr/` | Semiannual, latest check as of 30 June 2026. |
 
-The first milestone ingests this wave only. BAC pages (`/bac/`, `/bidding/`, `/awards-and-notices/`, `/alternative-mode/`) are HTML lists (250+ biddings, 1,400+ awards, 3,800+ small purchases). Wave A follows a PDF link from those pages only when the link host is the city site and the path ends in `.pdf`. The parent page URL is stored with the file.
+The first ingest milestone is this wave only. BAC pages (`/bac/`, `/bidding/`, `/awards-and-notices/`, `/alternative-mode/`) are HTML lists (250+ biddings, 1,400+ awards, 3,800+ small purchases). Wave A follows a PDF link from those pages only when the link host is the city site and the path ends in `.pdf`. The parent page URL is stored with the file.
 
 ### Wave B — national budget pages the API already cites
 
@@ -127,9 +133,7 @@ Add a manifest row, re-run ingest. No code change. This wave is where the 14 DIL
 
 The 2026 Citizen's Charter poster is a PNG, not a PDF. It is not ingested. Questions about fees and steps link to `/services/charter` until a charter PDF is on the allowlist.
 
-### Later, same index, different parser
-
-Service guides, barangay profiles, and office pages on BetterBogo are Markdown. They are the answers to "how do I get a mayor's permit?" The schema below has `source_kind` from the first migration so a later phase can add those pages without a new database. That phase comes after Wave A and Wave B. The first public answers are from PDFs.
+Service guides, barangay profiles, and office pages on BetterBogo are Markdown. They join the same Qdrant collection later, with `source_kind = markdown`, after Wave A and Wave B. The first public answers are from PDFs.
 
 ---
 
@@ -142,97 +146,47 @@ Resident
         |  HTTPS  POST /v1/ask     (browser holds no API keys)
         v
 Heroku web dyno
-  betterbogo-chatbot serve          Rust, Axum
+  python -m betterbogo_chatbot serve
         |
         |-- hotline question? --> data/hotlines.toml --> short card
         |
-        |-- embed the question --> embedding API
+        |-- embed the question --> Jina embeddings
+        |                         task retrieval.query
         |
-        |-- hybrid search ------> Heroku Postgres + pgvector
-        |                         chunks + page + url
+        |-- search -------------> Qdrant Cloud
+        |                         collection betterbogo
+        |                         vector + payload keyword
         |
-        |-- grounded reply -----> chat API (OpenAI-compatible)
+        |-- rerank -------------> Jina reranker
+        |
+        |-- grounded reply -----> Gemini, temperature 0
         |
         v
   JSON answer + citations
 
-Heroku one-off / Scheduler
-  betterbogo-chatbot ingest
+One-off / Scheduler
+  python -m betterbogo_chatbot ingest
         |
         |-- corpus/manifest.toml --------> city PDFs
         |-- budget API + exclusion list -> cited pages only
         |-- pdftotext (Poppler)
         |-- tesseract, only if a page has almost no text
+        |-- Jina embeddings, task retrieval.passage
         v
-  Postgres
+  Qdrant
 ```
 
-One binary, three subcommands: `serve`, `migrate`, `ingest`. The web dyno only serves. Ingest runs as `heroku run` or Heroku Scheduler so a large PDF never occupies a citizen request.
+Three commands: `serve`, `migrate`, `ingest`. The web dyno only serves. Ingest runs as a one-off or a weekly Scheduler job so a large PDF never occupies a citizen request.
 
-The generative model and the embedding model are HTTPS APIs. A Heroku web dyno has no GPU, a hard memory ceiling, and a 30-second window to send the first byte. Loading a chat model inside the dyno does not fit. The Python process owns retrieval, the prompt, the citation check, and the HTTP contract. Swapping the vendor is an environment variable, as long as the vendor speaks chat-completions and embeddings.
+Gemini, Jina, and Qdrant are HTTPS APIs. A Heroku web dyno has no GPU, a hard memory ceiling, and a 30-second window to send the first byte. The Python process owns retrieval, the prompt, the citation check, and the HTTP contract.
 
-Recommended default models:
-
-- Embeddings: a multilingual model (about 384 dimensions is enough), because questions arrive in Cebuano and Filipino while the PDFs are English. An English-only MiniLM is a poor match for this city.
-- Chat: a small instruction model, temperature 0, through any OpenAI-compatible endpoint.
-
-`prompts/answer.md` is a reviewed file in git. It states the rules in section 3. Changing the prompt is a content change, reviewed like a page on the portal.
-
----
-
-## 6. Rust layout
-
-```text
-betterbogo-chatbot/
-  Cargo.toml
-  Dockerfile
-  heroku.yml
-  README.md                      written when implementation starts
-  migrations/0001_init.sql
-  corpus/manifest.toml           Wave A URLs and labels
-  corpus/exclusions.toml         copied from portal.config.ts, with reasons
-  data/hotlines.toml             copied from the Contact page at build time
-  prompts/answer.md
-  eval/golden.toml               questions, expected pages, forbidden sums
-  src/
-    main.rs                      clap subcommands: serve | migrate | ingest
-    config.rs                    env, with a hard fail on missing secrets
-    db.rs                        sqlx pool
-    http.rs                      Axum routes, CORS, body limit, timeout
-    ask.rs                       hotline gate, retrieve, prompt, citation check
-    retrieve.rs                  vector search + keyword search
-    embed.rs                     embedding client
-    generate.rs                  chat client
-    ingest/
-      mod.rs
-      fetch.rs                   allowlist, size cap, %PDF check
-      pdf.rs                     pdftotext, then tesseract
-      chunk.rs                   page-shaped chunks
-      budget.rs                  BetterGov API client, Bogo scope, exclusions
-```
-
-Crates to use, and why:
-
-| Crate | Job |
-| --- | --- |
-| `axum`, `tokio`, `tower-http` | HTTP, CORS, trace layer, request body limit (8 KB on `/v1/ask`) |
-| `clap` | `serve`, `migrate`, `ingest` |
-| `sqlx` | Postgres, compile-time checked queries, migrations |
-| `pgvector` | Vector column and cosine distance |
-| `reqwest` | PDF download, budget API, embedding API, chat API |
-| `serde`, `toml` | Manifest, exclusions, hotlines, golden file |
-| `sha2` | File hash so an unchanged PDF is not re-embedded |
-| `tracing` | JSON logs on the Heroku log drain |
-
-PDF text comes from Poppler's `pdftotext -layout -f N -l N`, called as a child process. Poppler handles the messy government files better than a pure-Rust parser. `lopdf` is a poor default for this corpus.
-
-A page with fewer than 40 extracted characters is treated as a scan. That page is rendered and passed to Tesseract (`eng`). Filipino and Cebuano use Latin script, so English traineddata reads the scans well enough to cite. The chunk is marked `ocr = true` so the reply can say the page was read from a scan.
+`prompts/answer.md` is a reviewed file in git. It states the rules in section 3. Changing the prompt is a content change, reviewed like a page on the portal. The file is a stub until phase 4.
 
 ### Chunk shape
 
-One chunk is one page. If a page exceeds about 1,000 tokens, it splits inside the page and every piece keeps that same page number. Overlap is about 80 tokens, and it does not cross a page boundary. A citation is then a real page, which a resident can open.
+One chunk is one PDF page. If a page exceeds about 1,000 tokens, it splits inside the page and every piece keeps that same page number. Overlap is about 80 tokens, and it does not cross a page boundary. A citation is then a real page, which a resident can open.
 
-Chunk metadata:
+Qdrant payload on every point:
 
 - `document_id`, `title`, `issuing_office`, `category`
 - `source_kind` (`pdf` now, `markdown` reserved)
@@ -240,71 +194,98 @@ Chunk metadata:
 - `page`
 - `version` for budget pages (`nep`, `house_bill`, `gaa`, or empty for city PDFs)
 - `text`, `ocr`, `sha256`, `ingested_at`
+- `needs_review`
 
-### Tables
+Vector size is **1024**, matching `EMBEDDING_DIMENSIONS`. Passage embeddings use Jina task `retrieval.passage`. Question embeddings use `retrieval.query`. An unchanged `sha256` skips a new embedding call.
 
-`pdftotext -layout` keeps columns as spacing. The prompt tells the model to read a row across, and to quote the row it used. Wave B also stores the API's own integer peso fields beside the page text. When both are present, the reply prefers the API figure and still cites the PDF page. The two are compared during ingest; a mismatch is logged and that chunk is flagged `needs_review` instead of being shown as a confident number.
+`pdftotext -layout` keeps table columns as spacing. The prompt tells Gemini to read a row across and to quote the row it used. Wave B also stores the budget API's integer peso fields on the payload. When both are present, the reply prefers the API figure and still cites the PDF page. A mismatch is flagged `needs_review` and stays off the default search path.
+
+### Retrieval
+
+1. Top 20 points by vector similarity.
+2. Top 20 points by a Qdrant text index on `text`, so "APP 2026", an ordinance number, or "LGSF" match literally. "Bogo" is not stemmed into something else.
+3. Merge, drop `needs_review`, then Jina rerank.
+4. Keep 8. A hit is eligible only when its rerank score clears a threshold chosen during the golden-set review. Below that, the reply is the not-found path.
+
+The 35 namesake exclusions are stored as data too, so a namesake question is recognized even when no chunk matches.
 
 ---
 
-## 7. Database
+## 6. Layout
 
-Heroku Postgres with the `vector` extension. First-day check after provision: `CREATE EXTENSION IF NOT EXISTS vector;`. If the chosen plan refuses the extension, move up a tier before any ingest. Confirm this on the plan you provision. Do not assume every low tier has it.
-
-```sql
-CREATE EXTENSION IF NOT EXISTS vector;
-
-CREATE TABLE documents (
-  id            uuid PRIMARY KEY,
-  title         text NOT NULL,
-  issuing_office text,
-  category      text,
-  source_kind   text NOT NULL,
-  source_url    text NOT NULL,
-  parent_url    text,
-  version       text,
-  sha256        text NOT NULL,
-  ingested_at   timestamptz NOT NULL
-);
-
-CREATE TABLE chunks (
-  id            uuid PRIMARY KEY,
-  document_id   uuid NOT NULL REFERENCES documents(id),
-  page          int,
-  text          text NOT NULL,
-  ocr           boolean NOT NULL DEFAULT false,
-  needs_review  boolean NOT NULL DEFAULT false,
-  embedding     vector(384) NOT NULL,
-  tsv           tsvector GENERATED ALWAYS AS (to_tsvector('simple', text)) STORED
-);
-
-CREATE INDEX chunks_embedding_idx ON chunks
-  USING hnsw (embedding vector_cosine_ops);
-
-CREATE INDEX chunks_tsv_idx ON chunks USING gin (tsv);
+```text
+betterbogo-chatbot/
+  requirements.txt
+  .env.example                 committed template
+  .env                         gitignored keys
+  Dockerfile
+  heroku.yml
+  compose.yaml                 local Postgres for the current health check
+  README.md
+  IMPLEMENTATION-PLAN.md
+  preview/index.html           scripted chat + PDF sample
+  migrations/0001_init.sql     leftover Postgres schema; not the Qdrant library
+  corpus/manifest.toml         Wave A URLs, empty until ingest
+  corpus/answer-scope.html     source of the rule-book PDF
+  corpus/exclusions.toml       copied from portal.config.ts, with reasons
+  data/hotlines.toml           Contact-page numbers
+  prompts/answer.md
+  eval/golden.toml             questions, expected pages, forbidden sums
+  betterbogo_chatbot/
+    __main__.py                serve | migrate | ingest
+    config.py                  loads .env
+    http.py                    GET /health
+    db.py                      Postgres migrate
+    ask.py                     loads the hotline card; the route is not served yet
+    log.py
 ```
 
-`simple` text search, not English stemming. Ordinance numbers, barangay names, and peso figures must match literally. "Bogo" must not be stemmed into something else.
+`migrations/0001_init.sql` created a Postgres `vector(384)` table during the first session. That file is not the library. Qdrant collection `betterbogo` is the library, at 1024 dimensions. Phase 2 points `/health` at Qdrant and stops treating Postgres as the index. `compose.yaml` can go once nothing calls `DATABASE_URL`.
 
-Hybrid retrieval, in one query:
+---
 
-1. Top 20 chunks by cosine distance.
-2. Top 20 chunks by `tsvector` rank (useful for "APP 2026", an ordinance number, or "LGSF").
-3. Merge, drop `needs_review` chunks from the default path, keep 8.
+## 7. Config
 
-A chunk is eligible only when its distance is under a threshold chosen during the golden-set review. Below that, the reply is the not-found path.
+Copy `.env.example` to `.env`. The process loads `.env` from the project folder. An environment variable already set in the shell wins.
 
-Store the exclusion list in `exclusions` as well, so the ask path can recognize a namesake question even when no chunk matches.
+| Name | Purpose |
+| --- | --- |
+| `CHAT_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| `CHAT_API_KEY` | Gemini key from Google AI Studio |
+| `CHAT_MODEL` | `gemini-3.5-flash` |
+| `CHAT_TEMPERATURE` | `0` |
+| `EMBEDDING_BASE_URL` | `https://api.jina.ai/v1` |
+| `EMBEDDING_API_KEY` | Jina key |
+| `EMBEDDING_MODEL` | `jina-embeddings-v5-text-small` |
+| `EMBEDDING_DIMENSIONS` | `1024` |
+| `RERANK_BASE_URL` | `https://api.jina.ai/v1` |
+| `RERANK_API_KEY` | Same Jina key |
+| `RERANK_MODEL` | `jina-reranker-v3.5` |
+| `QDRANT_URL` | Cluster URL, including port `6333` |
+| `QDRANT_API_KEY` | Qdrant Cloud key |
+| `QDRANT_COLLECTION` | `betterbogo` |
+| `DATABASE_URL` | Local Postgres, used only by the current health check and `migrate` |
+| `LOG_LEVEL` | `info` |
+| `PORT` | Heroku sets this. Local default is `8080`. |
+| `ALLOWED_ORIGINS` | The two Vercel origins, when the ask route exists |
+| `BUDGET_API_BASE` | Default `https://budget.bettergov.ph/api/v1` |
+
+No key is baked into the image. No key is prefixed for the Vite apps. The browser only knows the public Heroku URL.
 
 ---
 
 ## 8. HTTP API
 
-Public:
+Public today:
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| `GET` | `/health` | Process up, and Postgres answers `SELECT 1`. |
+| `GET` | `/health` | Process up, and Postgres answers `SELECT 1`. Phase 2 changes the dependency check to Qdrant. |
+
+Public when phase 3 starts:
+
+| Method | Path | Behavior |
+| --- | --- | --- |
 | `POST` | `/v1/ask` | Body below. Returns JSON. |
 
 ```json
@@ -340,19 +321,19 @@ Public:
 
 The browser never receives an embedding, a prompt, or a stack trace. Errors are a single sentence plus `kind`.
 
-CORS allowlist:
+CORS allowlist, added with the ask route:
 
 - `https://betterbogo.vercel.app`
 - `https://betterbogo-budget.vercel.app`
 - `http://localhost:5173` and `http://localhost:5132` in development only
 
-Rate limit on the single web dyno: 20 asks per IP per 10 minutes, using the Heroku-set forwarding header. One dyno is the plan, so an in-process limiter is enough. A second dyno would need a shared store; that is a later decision, not part of the first release.
+Rate limit on the single web dyno: 20 asks per IP per 10 minutes, using the Heroku-set forwarding header. One dyno is the plan, so an in-process limiter is enough.
 
-There is no public ingest route. Ingest is a one-off command with `DATABASE_URL` and the API keys already on the app.
+There is no public ingest route. Ingest is a one-off command. The keys are already on the app.
 
 ### Citation check before the JSON is sent
 
-After the model replies, a small Rust pass checks:
+After Gemini replies, a small Python pass checks:
 
 - Every peso-like token in the answer (a `₱` or a number next to "million" / "M") also appears in a retrieved chunk or in the API figure stored for that chunk.
 - The answer names only document titles that were retrieved.
@@ -360,7 +341,7 @@ After the model replies, a small Rust pass checks:
 
 ### Streaming
 
-Start with one JSON response. Heroku's router needs the first byte within 30 seconds, and a short grounded call fits. If the golden set shows p95 over 20 seconds, add `POST /v1/ask/stream` as server-sent events. The JSON route stays, so the widget can ship first.
+Start with one JSON response. Heroku's router needs the first byte within 30 seconds, and a short grounded call fits. If the golden set shows p95 over 20 seconds, add `POST /v1/ask/stream` as server-sent events. The JSON route stays.
 
 ### Logs and privacy
 
@@ -370,9 +351,9 @@ Log locale, `kind`, citation ids, latency, and a hash of the question. Do not lo
 
 ## 9. How the two sites call it
 
-This plan does not change those repos. The work lands in a later phase, after the API answers the golden set.
+`preview/index.html` is the layout sample only. The live panels land after the API answers the golden set. This plan does not change the civic or budget repos until that phase.
 
-**Civic portal.** Replace the body of the open panel in `ChatbotLauncher.tsx` with a short thread. Keep the six shortcut chips above the thread. The mascot and the notice bubble stay. The panel posts to `VITE_CHAT_API` (the Heroku URL). While the request runs, the panel shows "Looking at the published pages…". Hotline answers render the existing urgent style. Each citation is a link that opens the PDF. A not-found answer still offers the shortcut chips.
+**Civic portal.** Replace the body of the open panel in `ChatbotLauncher.tsx` with a short thread. Keep the six shortcut chips above the thread. The mascot and the notice bubble stay. The panel posts to `VITE_CHAT_API` (the Heroku URL). While the request runs, the panel shows "Looking at the published pages…". Hotline answers render the existing urgent style. Each citation opens the PDF page, the same job the sample preview does with a scripted reply.
 
 **Budget portal.** A single line on the project page and on About: "Ask about these pages" opens the same API. The budget site has no chatbot launcher today. A small form under the disclaimers is enough. Disclaimers already printed from the API stay on the page; the chat does not replace them.
 
@@ -382,128 +363,71 @@ Both sites send `locale` from the language the resident has selected (`en`, `fil
 
 ## 10. Heroku
 
-### What runs there
-
 | Piece | Choice |
 | --- | --- |
-| Stack | Container. `heroku stack:set container`. A Rust buildpack would still need Poppler and Tesseract installed by hand. The image makes that explicit. |
-| Web process | `web: ./betterbogo-chatbot serve`, bound to `0.0.0.0:$PORT` |
-| Release phase | `./betterbogo-chatbot migrate` |
-| Ingest | `heroku run ./betterbogo-chatbot ingest`, and a weekly Heroku Scheduler job for the same command |
-| Database | Heroku Postgres, `vector` extension enabled |
+| Stack | Container. `heroku stack:set container`. The image installs Poppler and Tesseract for ingest. |
+| Web process | `python -m betterbogo_chatbot serve`, bound to `0.0.0.0:$PORT` |
+| Release phase | `python -m betterbogo_chatbot migrate` until phase 2 retires the Postgres migration |
+| Ingest | `heroku run python -m betterbogo_chatbot ingest`, and a weekly Scheduler job for the same command |
+| Vectors | Qdrant Cloud. The dyno does not store the index. |
 | Dyno | An always-on Basic web dyno. Eco dynos sleep, and a sleeping assistant fails the resident who opens the panel. |
 
-`heroku.yml`:
+`heroku.yml` builds `Dockerfile` and runs the serve command above. Config vars are the names in section 7. Local development uses the same process: a virtualenv, `.env`, and `python -m betterbogo_chatbot serve`.
 
-```yaml
-build:
-  docker:
-    web: Dockerfile
-release:
-  image: web
-  command:
-    - ./betterbogo-chatbot migrate
-run:
-  web: ./betterbogo-chatbot serve
-```
-
-Image outline:
-
-```dockerfile
-FROM rust:1-bookworm AS build
-WORKDIR /src
-COPY . .
-RUN cargo build --release --locked
-
-FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates poppler-utils tesseract-ocr tesseract-ocr-eng \
-    && rm -rf /var/lib/apt/lists/*
-COPY --from=build /src/target/release/betterbogo-chatbot /app/betterbogo-chatbot
-COPY migrations /app/migrations
-COPY prompts /app/prompts
-COPY data /app/data
-COPY corpus /app/corpus
-WORKDIR /app
-CMD ["./betterbogo-chatbot", "serve"]
-```
-
-The dyno filesystem is ephemeral. PDFs and the vector index live in Postgres. The image only carries the binary, the migrations, the prompt, the hotline file, and the manifest.
-
-### Config vars
-
-| Name | Purpose |
-| --- | --- |
-| `DATABASE_URL` | Set by the Postgres addon |
-| `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL` | Multilingual embeddings |
-| `CHAT_BASE_URL`, `CHAT_API_KEY`, `CHAT_MODEL` | Grounded replies |
-| `ALLOWED_ORIGINS` | The two Vercel origins |
-| `BUDGET_API_BASE` | Default `https://budget.bettergov.ph/api/v1` |
-| `LOG_LEVEL` | `info` |
-
-No key is baked into the image. No key is prefixed for the Vite apps. The browser only knows the public Heroku URL.
-
-### Local development
-
-`docker compose` runs `pgvector/pgvector:pg16` on the laptop. The same program runs with `python -m betterbogo_chatbot serve` from the project virtualenv. Ingest of Wave A can be tested against that database before the first Heroku release. Heroku is the production target, not the edit loop.
-
-### Deploy sequence
+Deploy sequence, after phase 4 passes locally:
 
 1. `heroku create` and `heroku stack:set container`.
-2. Add Heroku Postgres. In a one-off `psql`, run `CREATE EXTENSION IF NOT EXISTS vector;` and confirm it. Then let `migrate` own the tables.
-3. Set the config vars.
-4. `git push heroku main` (container build).
-5. `heroku run ./betterbogo-chatbot ingest` for Wave A.
-6. `GET /health`, then a golden question against the Heroku URL.
-7. Point `VITE_CHAT_API` at the Heroku URL in the civic app, after phase 6 below.
-
-Scheduler, weekly: `betterbogo-chatbot ingest`. Unchanged hashes skip the embedding call.
+2. Set the config vars from `.env`. Confirm the Qdrant collection exists and its vector size is 1024.
+3. `git push heroku main`.
+4. `heroku run python -m betterbogo_chatbot ingest` for Wave A.
+5. `GET /health`, then a golden question against the Heroku URL.
+6. Point `VITE_CHAT_API` at the Heroku URL in the civic app, after phase 6.
 
 ---
 
 ## 11. Work phases
 
-Each phase ends when its check passes. Later phases do not start to "save time" by skipping a check.
+Each phase ends when its check passes. Later phases do not start by skipping a check.
 
-### Phase 1 — Binary on Heroku
+### Phase 1 — Process on a laptop
 
-Scaffold the crate, `serve` and `migrate`, Dockerfile, `heroku.yml`, and `/health`.
+Python package, `serve` and `migrate`, `/health`, hotline file loaded but not served, `.env.example`, and the scripted preview.
 
-**Done when:** the Heroku URL returns health OK, and Postgres answers inside that check. No PDF yet.
+**Done.** `GET /health` returns `{"status":"ok"}` when local Postgres answers `SELECT 1`. The preview opens at `http://127.0.0.1:8765/preview/` while `python -m http.server 8765` is running. No city PDF is in Qdrant yet.
 
-### Phase 2 — Wave A ingest
+### Phase 2 — Qdrant and Wave A ingest
 
-Manifest for LGSF, Bayanihan, APP, and PMR. Fetch, `%PDF` check, `pdftotext`, OCR fallback, page chunks, embeddings, upsert by hash.
+Create collection `betterbogo` at 1024 dimensions. Manifest for LGSF, Bayanihan, APP, and PMR. Fetch, `%PDF` check, `pdftotext`, OCR fallback, page chunks, Jina passage embeddings, upsert by hash. Point `/health` at Qdrant. Stop using Postgres as the library.
 
-**Done when:** a known page (pick one LGSF report and one APP page by hand) is queryable by keyword in Postgres, with the right page number and URL.
+**Done when:** a known page (pick one LGSF report and one APP page by hand) is queryable by keyword in Qdrant, with the right page number and URL.
 
-### Phase 3 — Retrieval, no chat model
+### Phase 3 — Retrieval, no Gemini prose
 
-`POST /v1/ask` in extract mode: return the best excerpts and links, with the not-found path when the threshold misses.
+`POST /v1/ask` in extract mode: embed the question, search, rerank, return the best excerpts and links, with the not-found path when the threshold misses.
 
 **Done when:** five questions written from those known pages each return the expected page in the top three excerpts.
 
-### Phase 4 — Grounded replies
+### Phase 4 — Gemini replies
 
-Wire the chat model, `prompts/answer.md`, and the peso citation check. Add the hotline gate and the namesake gate.
+Wire Gemini, `prompts/answer.md`, and the peso citation check. Add the hotline gate and the namesake gate.
 
 **Done when:** the golden file in section 12 passes a human read. A failed citation check falls back to excerpts. A hotline question returns the card and no PDF paragraph.
 
 ### Phase 5 — Wave B budget pages
 
-Budget API client, Bogo scope, exclusion file kept in step with `portal.config.ts`. Extract cited pages only. Flag API-vs-PDF mismatches as `needs_review`.
+Budget API client, Bogo scope, exclusion file kept in step with `portal.config.ts`. Extract cited pages only. Flag API-versus-PDF mismatches as `needs_review`.
 
 **Done when:** a 2027 question shows the NEP amount and the House bill amount as two citations. The reply contains no sum of the two. A question about Barangay Bogo, Argao, returns `kind = namesake` and the About link.
 
 ### Phase 6 — Panels on the two sites
 
-Civic launcher thread, budget-portal form, CORS, locales. This is the first change inside `D:\betterbogo` and `D:\betterbogo-budget`.
+Civic launcher thread, budget-portal form, CORS, locales. This is the first change inside `D:\betterbogo` and `D:\betterbogo-budget`. The scripted preview stays as a layout reference.
 
 **Done when:** a question asked on the live civic site returns a cited answer, the shortcut chips still navigate, and the budget project page can ask about its own PDF page.
 
 ### Phase 7 — Grow the manifest
 
-Ordinances, resolutions, charter PDF, and Full Disclosure files, one manifest row at a time, after a human has opened the PDF. Then, if service questions dominate the not-found log, add the civic Markdown through the same chunk table (`source_kind = markdown`).
+Ordinances, resolutions, charter PDF, and Full Disclosure files, one manifest row at a time, after a human has opened the PDF. Then, if service questions dominate the not-found log, add the civic Markdown through the same collection (`source_kind = markdown`).
 
 **Done when:** a newly added file is cited on a question that previously returned `missing_document` or `not_found`.
 
@@ -535,22 +459,21 @@ Run this file before every Heroku release. Phase 4's human read covers tone: two
 | Risk | What we do |
 | --- | --- |
 | City PDFs are scans or phone photos | OCR path, `ocr` flag on the citation, human spot-check of Wave A before phase 4. |
-| City pages change their PDF links | Manifest is reviewed when Scheduler logs a failed fetch. A broken URL removes no old chunks until a human confirms the file is gone. |
+| City pages change their PDF links | Manifest is reviewed when Scheduler logs a failed fetch. A broken URL removes no old points until a human confirms the file is gone. |
 | National PDF URL format changes on the budget API | Wave B stores the URL it fetched. A failed fetch skips that row and logs the project id. The civic site keeps working on Wave A. |
-| The model adds two budget versions | Citation check rejects peso tokens that are not in the chunks. Golden question 3 is a release blocker. |
+| Gemini adds two budget versions | Citation check rejects peso tokens that are not in the chunks. Golden question 3 is a release blocker. |
 | Namesake places | Exclusion list is data, copied from the portal, and covered by golden question 5. |
-| Heroku Postgres plan lacks `vector` | Confirm the extension on day one of phase 1, before writing ingest. |
+| Qdrant collection size does not match 1024 | Create the collection in phase 2 before any upsert. Do not reuse the old Postgres `vector(384)` size. |
 | Eco dyno sleeps | Use an always-on dyno. |
 | 30-second router timeout | JSON first. Move to server-sent events only if p95 exceeds 20 seconds. |
-| Filipino or Cebuano embeddings are weak | Multilingual embedding model, plus keyword search for names and numbers. |
+| Filipino or Cebuano embeddings are weak | Multilingual Jina model, payload keyword search for names and numbers, then the reranker. |
 | Residents paste personal data into the box | Raw questions are not logged. The panel's placeholder asks for a question about a document, not for a name or a case number. |
-| Prompt or model drift | `prompts/answer.md` and the model name are in git and in config. The golden file is the gate. |
+| Prompt or model drift | `prompts/answer.md` and `CHAT_MODEL` are in git and in `.env.example`. The golden file is the gate. |
 
 ---
 
-## 14. Out of scope for this plan
+## 14. Out of scope
 
-- Writing the Rust service, the Dockerfile, or the widget. Those are the phases above, started only when implementation is requested.
 - A backend inside either Vite app. Both stay static.
 - Hosting the PDFs. The city site and the budget API remain the publishers.
 - Crawling PhilGEPS, BLGF, COA, eFOI, or the whole DILG FDPP site.
@@ -560,15 +483,13 @@ Run this file before every Heroku release. Phase 4's human read covers tone: two
 
 ---
 
-## 15. First implementation session
+## 15. Next session
 
-When implementation starts, the first session is phase 1 only:
+Phase 2 only:
 
-1. Python package with `serve` and `migrate`, installed from `requirements.txt` inside a virtualenv.
-2. Migration `0001_init.sql` including `vector(384)` and the `simple` tsvector.
-3. Dockerfile and `heroku.yml` as in section 10.
-4. `/health`.
-5. Local `docker compose` for Postgres.
-6. Empty `corpus/manifest.toml`, `prompts/answer.md`, and `data/hotlines.toml` with the hotline gate stubbed so phase 4 has a place to land.
+1. Qdrant client, collection `betterbogo`, vector size 1024.
+2. `corpus/manifest.toml` rows for LGSF, Bayanihan, APP, and PMR.
+3. Fetch, `%PDF` check, page text, Jina passage embeddings, upsert by hash.
+4. `/health` reports Qdrant, and Postgres is no longer required to boot the API.
 
-Wave A ingest is the second session. The widget is the sixth.
+Wave B is phase 5. The live widget is phase 6.
